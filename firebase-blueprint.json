@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private profile document for a signed-in VidyaGuide user (PII isolated to owner).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "branch": { "type": "string", "maxLength": 120 },
+        "year": { "type": "string", "maxLength": 60 },
+        "target_role": {
+          "type": "string",
+          "enum": ["Frontend", "Backend", "Full Stack", "Data Analyst", "ML Engineer"]
+        },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "active_resume_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]*$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "student_id", "name", "branch", "year", "target_role", "createdAt", "updatedAt"]
+    },
+    "ResumeRecord": {
+      "title": "Resume Record",
+      "description": "Core analyzed resume metadata and score breakdown. Growing lists (job matches, line rewrites, quiz results) live in subcollections.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "file_name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "raw_text": { "type": "string", "minLength": 1, "maxLength": 30000 },
+        "score": { "type": "number" },
+        "extracted_json": { "type": "object" },
+        "analysis_json": { "type": "object" },
+        "breakdown": { "type": "object" },
+        "verified_matches": { "type": "array" },
+        "dropped_claims": { "type": "array" },
+        "detailed_suggestions": { "type": "array" },
+        "follow_up_questions": { "type": "array" },
+        "follow_up_answers": { "type": "object" },
+        "weekly_study_hours": { "type": "number" },
+        "career_recommendations": { "type": "array" },
+        "analyzed_at": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "student_id",
+        "file_name",
+        "raw_text",
+        "score",
+        "extracted_json",
+        "analysis_json",
+        "breakdown",
+        "verified_matches",
+        "dropped_claims",
+        "detailed_suggestions",
+        "follow_up_questions",
+        "follow_up_answers",
+        "weekly_study_hours",
+        "career_recommendations",
+        "analyzed_at",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobMatchRecord": {
+      "title": "Job Match Record",
+      "description": "Individual job description match stored as its own document under a resume.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resume_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "job_title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "job_description": { "type": "string", "maxLength": 16000 },
+        "match_score": { "type": "number" },
+        "proven_count": { "type": "number" },
+        "total_skills": { "type": "number" },
+        "required_proven": { "type": "number" },
+        "required_total": { "type": "number" },
+        "proven_skills": { "type": "array" },
+        "missing_skills": { "type": "array" },
+        "dropped_jd_claims": { "type": "array" },
+        "analyzed_at": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "resume_id",
+        "job_title",
+        "job_description",
+        "match_score",
+        "proven_count",
+        "total_skills",
+        "required_proven",
+        "required_total",
+        "proven_skills",
+        "missing_skills",
+        "dropped_jd_claims",
+        "analyzed_at",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LineHelpRecord": {
+      "title": "Line Help Rewrite Record",
+      "description": "Individual resume bullet rewrite stored as its own document under a resume.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resume_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "line_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "answers": { "type": "object" },
+        "rewrite": { "type": "string", "maxLength": 2000 },
+        "verified": { "type": "boolean" },
+        "rejected_reason": { "type": "string", "maxLength": 1000 },
+        "violations": { "type": "array" },
+        "updated_at": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "resume_id", "line_id", "answers", "verified", "updated_at", "createdAt", "updatedAt"]
+    },
+    "QuizResultRecord": {
+      "title": "Quiz Result Record",
+      "description": "Skill check quiz results and reported question IDs stored as a separate document under a resume.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resume_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "score_pct": { "type": "number" },
+        "correct_count": { "type": "number" },
+        "total": { "type": "number" },
+        "weak_topics": { "type": "array" },
+        "strong_topics": { "type": "array" },
+        "answers": { "type": "object" },
+        "questions": { "type": "array" },
+        "skill_levels": { "type": "object" },
+        "reported_question_ids": { "type": "array" },
+        "used_fallback_count": { "type": "number" },
+        "completed_at": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "resume_id",
+        "score_pct",
+        "correct_count",
+        "total",
+        "weak_topics",
+        "strong_topics",
+        "answers",
+        "questions",
+        "completed_at",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoadmapWeek": {
+      "title": "Learning Plan Week",
+      "description": "A single week in the user's personalized learning plan with completion status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "week": { "type": "number" },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "milestone": { "type": "string", "maxLength": 600 },
+        "tasks": { "type": "array" },
+        "estimated_hours": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "done"] },
+        "why_included": { "type": "string", "maxLength": 600 },
+        "mini_project": { "type": "string", "maxLength": 600 },
+        "resources": { "type": "array" },
+        "search_phrase": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "student_id",
+        "week",
+        "topic",
+        "milestone",
+        "tasks",
+        "estimated_hours",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MentorMessage": {
+      "title": "Mentor Chat Message",
+      "description": "A single message in the user's AI mentor chat history.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["student", "mentor"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "created_at": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "student_id", "role", "content", "created_at", "createdAt"]
+    },
+    "InterviewTurnRecord": {
+      "title": "Active Interview Turn",
+      "description": "A single turn in an in-progress mock interview.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "turn_index": { "type": "number" },
+        "question": { "type": "string", "maxLength": 1200 },
+        "topic": { "type": "string", "maxLength": 200 },
+        "answer": { "type": "string", "maxLength": 5000 },
+        "score": { "type": "number" },
+        "strengths": { "type": "array" },
+        "improvements": { "type": "array" },
+        "better_answer": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "student_id",
+        "turn_index",
+        "question",
+        "topic",
+        "answer",
+        "score",
+        "strengths",
+        "improvements",
+        "better_answer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InterviewSessionRecord": {
+      "title": "Interview Session Record",
+      "description": "A completed mock interview session with rubric totals and turns.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "target_role": {
+          "type": "string",
+          "enum": ["Frontend", "Backend", "Full Stack", "Data Analyst", "ML Engineer"]
+        },
+        "created_at": { "type": "string", "maxLength": 64 },
+        "total_score": { "type": "number" },
+        "max_score": { "type": "number" },
+        "answered_count": { "type": "number" },
+        "skipped_count": { "type": "number" },
+        "rubric_totals": { "type": "object" },
+        "turns": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "student_id",
+        "target_role",
+        "created_at",
+        "total_score",
+        "max_score",
+        "answered_count",
+        "skipped_count",
+        "rubric_totals",
+        "turns",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only profile document."
+    },
+    "/users/{userId}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/ResumeRecord" },
+      "description": "Owner-only resume metadata and score breakdown."
+    },
+    "/users/{userId}/resumes/{resumeId}/jobMatches/{matchId}": {
+      "schema": { "$ref": "#/entities/JobMatchRecord" },
+      "description": "Owner-only job match documents stored per job post."
+    },
+    "/users/{userId}/resumes/{resumeId}/lineHelps/{lineId}": {
+      "schema": { "$ref": "#/entities/LineHelpRecord" },
+      "description": "Owner-only resume bullet rewrite documents."
+    },
+    "/users/{userId}/resumes/{resumeId}/quizResults/{quizId}": {
+      "schema": { "$ref": "#/entities/QuizResultRecord" },
+      "description": "Owner-only quiz result documents including reported questions."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/RoadmapWeek" },
+      "description": "Owner-only learning plan week items."
+    },
+    "/users/{userId}/mentorMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/MentorMessage" },
+      "description": "Owner-only mentor chat messages."
+    },
+    "/users/{userId}/interviewTurns/{turnId}": {
+      "schema": { "$ref": "#/entities/InterviewTurnRecord" },
+      "description": "Owner-only in-progress mock interview turns."
+    },
+    "/users/{userId}/interviewSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/InterviewSessionRecord" },
+      "description": "Owner-only completed mock interview sessions."
+    }
+  }
+}

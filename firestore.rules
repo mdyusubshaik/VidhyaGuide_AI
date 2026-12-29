@@ -1,0 +1,551 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRole(role) {
+      return role in ['Frontend', 'Backend', 'Full Stack', 'Data Analyst', 'ML Engineer'];
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxSize
+      );
+    }
+
+    function isValidStringList(listVal, maxSize) {
+      return listVal is list &&
+        listVal.size() <= maxSize &&
+        (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidMapList(listVal, maxSize) {
+      return listVal is list &&
+        listVal.size() <= maxSize &&
+        (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function hasValidOwner(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function resumeExists(userId, resumeId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/resumes/$(resumeId));
+    }
+
+    // --- Validation Blueprints (called on BOTH create and update) ---
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'student_id', 'name', 'branch', 'year', 'target_role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'student_id', 'name', 'branch', 'year', 'target_role',
+          'email', 'displayName', 'photoURL', 'active_resume_id', 'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.student_id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.branch is string && data.branch.size() <= 120 &&
+        data.year is string && data.year.size() <= 60 &&
+        isValidRole(data.target_role) &&
+        isOptionalString(data, 'email', 200) &&
+        isOptionalString(data, 'displayName', 120) &&
+        isOptionalString(data, 'photoURL', 500) &&
+        (!( 'active_resume_id' in data) || (data.active_resume_id is string && data.active_resume_id.size() <= 128 && data.active_resume_id.matches('^[a-zA-Z0-9_\\-]*$'))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResumeRecord(data, userId, resumeId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'student_id', 'file_name', 'raw_text', 'score',
+          'extracted_json', 'analysis_json', 'breakdown', 'verified_matches',
+          'dropped_claims', 'detailed_suggestions', 'follow_up_questions',
+          'follow_up_answers', 'weekly_study_hours', 'career_recommendations',
+          'analyzed_at', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'student_id', 'file_name', 'raw_text', 'score',
+          'extracted_json', 'analysis_json', 'breakdown', 'verified_matches',
+          'dropped_claims', 'detailed_suggestions', 'follow_up_questions',
+          'follow_up_answers', 'weekly_study_hours', 'career_recommendations',
+          'analyzed_at', 'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.id) && data.id == resumeId &&
+        isValidId(data.student_id) &&
+        data.file_name is string && data.file_name.size() >= 1 && data.file_name.size() <= 200 &&
+        data.raw_text is string && data.raw_text.size() >= 1 && data.raw_text.size() <= 30000 &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        data.extracted_json is map &&
+        data.analysis_json is map &&
+        data.breakdown is map &&
+        isValidMapList(data.verified_matches, 40) &&
+        isValidMapList(data.dropped_claims, 40) &&
+        isValidMapList(data.detailed_suggestions, 40) &&
+        isValidMapList(data.follow_up_questions, 20) &&
+        data.follow_up_answers is map && data.follow_up_answers.size() <= 25 &&
+        data.weekly_study_hours is number && data.weekly_study_hours >= 1 && data.weekly_study_hours <= 60 &&
+        isValidMapList(data.career_recommendations, 10) &&
+        data.analyzed_at is string && data.analyzed_at.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJobMatch(data, userId, resumeId) {
+      return data.keys().hasAll([
+          'ownerId', 'resume_id', 'job_title', 'job_description', 'match_score',
+          'proven_count', 'total_skills', 'required_proven', 'required_total',
+          'proven_skills', 'missing_skills', 'dropped_jd_claims', 'analyzed_at',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'resume_id', 'job_title', 'job_description', 'match_score',
+          'proven_count', 'total_skills', 'required_proven', 'required_total',
+          'proven_skills', 'missing_skills', 'dropped_jd_claims', 'analyzed_at',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.resume_id) && data.resume_id == resumeId &&
+        data.job_title is string && data.job_title.size() >= 1 && data.job_title.size() <= 200 &&
+        data.job_description is string && data.job_description.size() <= 16000 &&
+        data.match_score is number && data.match_score >= 0 && data.match_score <= 100 &&
+        data.proven_count is number && data.proven_count >= 0 && data.proven_count <= 200 &&
+        data.total_skills is number && data.total_skills >= 0 && data.total_skills <= 200 &&
+        data.required_proven is number && data.required_proven >= 0 && data.required_proven <= 200 &&
+        data.required_total is number && data.required_total >= 0 && data.required_total <= 200 &&
+        isValidMapList(data.proven_skills, 80) &&
+        isValidMapList(data.missing_skills, 80) &&
+        isValidMapList(data.dropped_jd_claims, 40) &&
+        data.analyzed_at is string && data.analyzed_at.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLineHelp(data, userId, resumeId) {
+      return data.keys().hasAll(['ownerId', 'resume_id', 'line_id', 'answers', 'verified', 'updated_at', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'resume_id', 'line_id', 'answers', 'rewrite',
+          'verified', 'rejected_reason', 'violations', 'updated_at', 'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.resume_id) && data.resume_id == resumeId &&
+        data.line_id is string && data.line_id.size() >= 1 && data.line_id.size() <= 128 &&
+        data.answers is map && data.answers.size() <= 10 &&
+        isOptionalString(data, 'rewrite', 2000) &&
+        data.verified is bool &&
+        isOptionalString(data, 'rejected_reason', 1000) &&
+        isOptionalList(data, 'violations', 30) &&
+        data.updated_at is string && data.updated_at.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizResult(data, userId, resumeId) {
+      return data.keys().hasAll([
+          'ownerId', 'resume_id', 'score_pct', 'correct_count', 'total',
+          'weak_topics', 'strong_topics', 'answers', 'questions', 'completed_at',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'resume_id', 'score_pct', 'correct_count', 'total',
+          'weak_topics', 'strong_topics', 'answers', 'questions',
+          'skill_levels', 'reported_question_ids', 'used_fallback_count', 'completed_at',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.resume_id) && data.resume_id == resumeId &&
+        data.score_pct is number && data.score_pct >= 0 && data.score_pct <= 100 &&
+        data.correct_count is number && data.correct_count >= 0 && data.correct_count <= 50 &&
+        data.total is number && data.total >= 0 && data.total <= 50 &&
+        isValidStringList(data.weak_topics, 30) &&
+        isValidStringList(data.strong_topics, 30) &&
+        data.answers is map && data.answers.size() <= 50 &&
+        isValidMapList(data.questions, 25) &&
+        (!( 'skill_levels' in data) || (data.skill_levels is map && data.skill_levels.size() <= 30)) &&
+        isOptionalList(data, 'reported_question_ids', 50) &&
+        isOptionalNumber(data, 'used_fallback_count') &&
+        data.completed_at is string && data.completed_at.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmapWeek(data, userId, roadmapId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'student_id', 'week', 'topic', 'milestone',
+          'tasks', 'estimated_hours', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'student_id', 'week', 'topic', 'milestone',
+          'tasks', 'estimated_hours', 'status', 'why_included', 'mini_project',
+          'resources', 'search_phrase', 'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.id) && data.id == roadmapId &&
+        isValidId(data.student_id) &&
+        data.week is number && data.week >= 1 && data.week <= 52 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 240 &&
+        data.milestone is string && data.milestone.size() <= 600 &&
+        isValidStringList(data.tasks, 20) &&
+        data.estimated_hours is number && data.estimated_hours >= 0 && data.estimated_hours <= 100 &&
+        data.status in ['pending', 'done'] &&
+        isOptionalString(data, 'why_included', 600) &&
+        isOptionalString(data, 'mini_project', 600) &&
+        isOptionalList(data, 'resources', 10) &&
+        isOptionalString(data, 'search_phrase', 200) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMentorMessage(data, userId, messageId) {
+      return data.keys().hasAll(['ownerId', 'id', 'student_id', 'role', 'content', 'created_at', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'id', 'student_id', 'role', 'content', 'created_at', 'createdAt']) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.id) && data.id == messageId &&
+        isValidId(data.student_id) &&
+        data.role in ['student', 'mentor'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 10000 &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInterviewTurn(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'student_id', 'turn_index', 'question', 'topic', 'answer',
+          'score', 'strengths', 'improvements', 'better_answer', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'student_id', 'turn_index', 'question', 'topic', 'answer',
+          'score', 'strengths', 'improvements', 'better_answer', 'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.student_id) &&
+        data.turn_index is number && data.turn_index >= 0 && data.turn_index <= 20 &&
+        data.question is string && data.question.size() <= 1200 &&
+        data.topic is string && data.topic.size() <= 200 &&
+        data.answer is string && data.answer.size() <= 5000 &&
+        data.score is number && data.score >= 0 && data.score <= 10 &&
+        isValidStringList(data.strengths, 15) &&
+        isValidStringList(data.improvements, 15) &&
+        data.better_answer is string && data.better_answer.size() <= 3000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInterviewSession(data, userId, sessionId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'student_id', 'target_role', 'created_at',
+          'total_score', 'max_score', 'answered_count', 'skipped_count',
+          'rubric_totals', 'turns', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'id', 'student_id', 'target_role', 'created_at',
+          'total_score', 'max_score', 'answered_count', 'skipped_count',
+          'rubric_totals', 'turns', 'createdAt', 'updatedAt'
+        ]) &&
+        hasValidOwner(data, userId) &&
+        isValidId(data.id) && data.id == sessionId &&
+        isValidId(data.student_id) &&
+        isValidRole(data.target_role) &&
+        data.created_at is string && data.created_at.size() <= 64 &&
+        data.total_score is number && data.total_score >= 0 && data.total_score <= 100 &&
+        data.max_score is number && data.max_score >= 1 && data.max_score <= 100 &&
+        data.answered_count is number && data.answered_count >= 0 && data.answered_count <= 20 &&
+        data.skipped_count is number && data.skipped_count >= 0 && data.skipped_count <= 20 &&
+        data.rubric_totals is map && data.rubric_totals.size() <= 10 &&
+        isValidMapList(data.turns, 15) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules (strictly owner-only) ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'branch', 'year', 'target_role', 'email',
+          'displayName', 'photoURL', 'active_resume_id', 'student_id', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Resumes
+      match /resumes/{resumeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(resumeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(resumeId) &&
+          isValidResumeRecord(incoming(), userId, resumeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userExists(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(resumeId) &&
+          isValidResumeRecord(incoming(), userId, resumeId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'follow_up_answers', 'weekly_study_hours', 'updatedAt'
+          ]) &&
+          userExists(userId);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(resumeId);
+
+        // Job Matches (separate document per job match)
+        match /jobMatches/{matchId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(resumeId) && isValidId(matchId);
+          allow list: if isOwner(userId);
+
+          allow create: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(resumeId) &&
+            isValidId(matchId) &&
+            isValidJobMatch(incoming(), userId, resumeId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            resumeExists(userId, resumeId);
+
+          allow update: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(resumeId) &&
+            isValidId(matchId) &&
+            isValidJobMatch(incoming(), userId, resumeId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().resume_id == existing().resume_id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'job_title', 'job_description', 'match_score', 'proven_count', 'total_skills',
+              'required_proven', 'required_total', 'proven_skills', 'missing_skills',
+              'dropped_jd_claims', 'analyzed_at', 'updatedAt'
+            ]) &&
+            resumeExists(userId, resumeId);
+
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(resumeId) && isValidId(matchId);
+        }
+
+        // Line-by-Line Help Rewrites (separate document per resume line)
+        match /lineHelps/{lineId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(resumeId) && isValidId(lineId);
+          allow list: if isOwner(userId);
+
+          allow create: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(resumeId) &&
+            isValidId(lineId) &&
+            isValidLineHelp(incoming(), userId, resumeId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            resumeExists(userId, resumeId);
+
+          allow update: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(resumeId) &&
+            isValidId(lineId) &&
+            isValidLineHelp(incoming(), userId, resumeId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().resume_id == existing().resume_id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'answers', 'rewrite', 'verified', 'rejected_reason', 'violations', 'updated_at', 'updatedAt'
+            ]) &&
+            resumeExists(userId, resumeId);
+
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(resumeId) && isValidId(lineId);
+        }
+
+        // Quiz Results & Reported Questions (separate document per attempt)
+        match /quizResults/{quizId} {
+          allow get: if isOwner(userId) && isValidId(userId) && isValidId(resumeId) && isValidId(quizId);
+          allow list: if isOwner(userId);
+
+          allow create: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(resumeId) &&
+            isValidId(quizId) &&
+            isValidQuizResult(incoming(), userId, resumeId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            resumeExists(userId, resumeId);
+
+          allow update: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(resumeId) &&
+            isValidId(quizId) &&
+            isValidQuizResult(incoming(), userId, resumeId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().resume_id == existing().resume_id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'reported_question_ids', 'updatedAt'
+            ]) &&
+            resumeExists(userId, resumeId);
+
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(resumeId) && isValidId(quizId);
+        }
+      }
+
+      // Learning Plan Weeks & Done Marks
+      match /roadmaps/{roadmapId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(roadmapId) &&
+          isValidRoadmapWeek(incoming(), userId, roadmapId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userExists(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(roadmapId) &&
+          isValidRoadmapWeek(incoming(), userId, roadmapId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'week', 'updatedAt'
+          ]) &&
+          userExists(userId);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+      }
+
+      // Mentor Chat Messages (append-only; delete allowed for clear chat / Delete my data)
+      match /mentorMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(messageId) &&
+          isValidMentorMessage(incoming(), userId, messageId) &&
+          incoming().createdAt == request.time &&
+          userExists(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(messageId);
+      }
+
+      // In-Progress Mock Interview Turns
+      match /interviewTurns/{turnId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(turnId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(turnId) &&
+          isValidInterviewTurn(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userExists(userId);
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(turnId) &&
+          isValidInterviewTurn(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'question', 'topic', 'answer', 'score', 'strengths', 'improvements', 'better_answer', 'updatedAt'
+          ]) &&
+          userExists(userId);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(turnId);
+      }
+
+      // Completed Mock Interview Sessions
+      match /interviewSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(sessionId) &&
+          isValidInterviewSession(incoming(), userId, sessionId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userExists(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

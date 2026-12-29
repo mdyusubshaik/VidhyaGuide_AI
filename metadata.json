@@ -1,0 +1,6 @@
+{
+  "name": "VidyaGuide AI",
+  "description": "Your Skills. Your Future. Your AI Career Guide. Full-stack AI career planning, resume analysis, skill assessments, personalized learning roadmaps, mentoring, and mock interviews for college students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,380 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  /* Single primary brand color (Deep Indigo) + cool slate neutrals */
+  --vg-primary: #4338ca;
+  --vg-primary-hover: #3730a3;
+  --vg-primary-soft: rgba(67, 56, 202, 0.08);
+  --vg-primary-text: #4338ca;
+  --vg-bg: #f8fafc;
+  --vg-surface: #ffffff;
+  --vg-surface-muted: #f1f5f9;
+  --vg-border: #e2e8f0;
+  --vg-border-strong: #cbd5e1;
+  --vg-ink: #0f172a;
+  --vg-ink-secondary: #334155;
+  --vg-ink-muted: #64748b;
+  color-scheme: light;
+}
+
+html.dark {
+  --vg-primary: #6366f1;
+  --vg-primary-hover: #818cf8;
+  --vg-primary-soft: rgba(99, 102, 241, 0.16);
+  --vg-primary-text: #a5b4fc;
+  --vg-bg: #0b1120;
+  --vg-surface: #111827;
+  --vg-surface-muted: #1e293b;
+  --vg-border: #1e293b;
+  --vg-border-strong: #334155;
+  --vg-ink: #f1f5f9;
+  --vg-ink-secondary: #cbd5e1;
+  --vg-ink-muted: #94a3b8;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--vg-bg);
+    color: var(--vg-ink);
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: var(--vg-bg);
+    color: var(--vg-ink);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :is(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--vg-primary);
+    outline-offset: 2px;
+  }
+
+  html.dark :is(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline-color: #a5b4fc;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Consistent design system primitives */
+.vg-card {
+  background-color: var(--vg-surface);
+  border: 1px solid var(--vg-border);
+  border-radius: 0.75rem;
+}
+
+.vg-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: var(--vg-primary);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: 0.5rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease;
+}
+
+.vg-btn-primary:hover:not(:disabled) {
+  background-color: var(--vg-primary-hover);
+}
+
+.vg-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.vg-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: var(--vg-surface);
+  color: var(--vg-ink);
+  border: 1px solid var(--vg-border-strong);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  padding: 0.625rem 1.125rem;
+  border-radius: 0.5rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms ease, opacity 150ms ease;
+}
+
+.vg-btn-secondary:hover:not(:disabled) {
+  background-color: var(--vg-surface-muted);
+}
+
+.vg-btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.vg-input {
+  width: 100%;
+  background-color: var(--vg-surface);
+  color: var(--vg-ink);
+  border: 1px solid var(--vg-border-strong);
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.vg-input::placeholder {
+  color: var(--vg-ink-muted);
+}
+
+.vg-input:focus {
+  outline: none;
+  border-color: var(--vg-primary);
+  box-shadow: 0 0 0 3px var(--vg-primary-soft);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/*
+ * Harmonize legacy primary hues inside existing workspace tabs so the entire
+ * app feels unified around the single Indigo primary + Slate neutrals in Stage 1
+ * while Stage 2 refines each tab individually.
+ */
+.bg-\[\#6D28D9\],
+.bg-\[\#0F1B3D\] {
+  background-color: var(--vg-primary);
+}
+
+.hover\:bg-\[\#5B21B6\]:hover,
+.hover\:bg-\[\#1E2E5C\]:hover {
+  background-color: var(--vg-primary-hover);
+}
+
+.text-\[\#6D28D9\] {
+  color: var(--vg-primary-text);
+}
+
+.text-\[\#0F1B3D\] {
+  color: var(--vg-ink);
+}
+
+.border-\[\#6D28D9\],
+.hover\:border-\[\#6D28D9\]:hover {
+  border-color: var(--vg-primary);
+}
+
+/* Dark-theme surface, border, and contrast tokens for existing workspace tabs */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/70 {
+  background-color: var(--vg-surface);
+}
+
+html.dark .bg-\[\#F8F9FC\],
+html.dark .bg-\[\#F8F9FC\]\/60,
+html.dark .bg-slate-50,
+html.dark .bg-slate-100 {
+  background-color: var(--vg-surface-muted);
+}
+
+html.dark .bg-slate-200 {
+  background-color: #334155;
+}
+
+html.dark .bg-slate-200\/70 {
+  background-color: rgba(30, 41, 59, 0.9);
+}
+
+html.dark .bg-violet-50,
+html.dark .bg-violet-50\/40,
+html.dark .bg-\[\#F5F3FF\],
+html.dark .bg-\[\#6D28D9\]\/6,
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/50 {
+  background-color: var(--vg-primary-soft);
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/60 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/40,
+html.dark .bg-amber-50\/70 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/60 {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200 {
+  border-color: var(--vg-border);
+}
+
+html.dark .border-slate-300 {
+  border-color: var(--vg-border-strong);
+}
+
+html.dark .border-indigo-100,
+html.dark .border-indigo-200,
+html.dark .border-violet-200 {
+  border-color: rgba(129, 140, 248, 0.35);
+}
+
+html.dark .border-emerald-100,
+html.dark .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+html.dark .border-amber-100,
+html.dark .border-amber-200,
+html.dark .border-amber-200\/70 {
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+html.dark .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.3);
+}
+
+html.dark .divide-slate-100 > :not(:first-child),
+html.dark .divide-slate-200 > :not(:first-child) {
+  border-color: var(--vg-border);
+}
+
+html.dark .text-\[\#0F172A\],
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: var(--vg-ink);
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: var(--vg-ink-secondary);
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: var(--vg-ink-muted);
+}
+
+html.dark .text-indigo-700,
+html.dark .text-indigo-900,
+html.dark .text-violet-700 {
+  color: var(--vg-primary-text);
+}
+
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-800\/80,
+html.dark .text-emerald-900 {
+  color: #6ee7b7;
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-900\/80,
+html.dark .text-amber-950 {
+  color: #fcd34d;
+}
+
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html.dark .text-rose-800\/80,
+html.dark .text-rose-900 {
+  color: #fda4af;
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: var(--vg-surface-muted);
+}
+
+html.dark .hover\:bg-\[\#F5F3FF\]:hover {
+  background-color: var(--vg-primary-soft);
+}
+
+html.dark .hover\:text-\[\#0F1B3D\]:hover,
+html.dark .hover\:text-slate-800:hover {
+  color: #ffffff;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: var(--vg-ink);
+  border-color: var(--vg-border-strong);
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark .recharts-legend-item-text {
+  color: #cbd5e1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
